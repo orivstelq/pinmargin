@@ -53,13 +53,17 @@ function renderBoard() {
 function activeCatalog() {
   return mergeCatalog(curated, custom);
 }
-function renderCandidates() {
+function visibleCandidates() {
   const needle = $('search').value.trim().toLowerCase();
   const verdict = $('filter').value;
   const family = bom[boardIndex]?.kind;
-  const visible = evaluations.filter(row => (verdict === 'all' || verdict === row.verdict) &&
+  return evaluations.filter(row => (verdict === 'all' || verdict === row.verdict) &&
     (needle || !family || row.part.kind === family) &&
     (!needle || [row.part.mpn, row.part.manufacturer].some(value => value?.toLowerCase().includes(needle))));
+}
+function renderCandidates() {
+  const visible = visibleCandidates();
+  $('export-list').disabled = !visible.length;
   $('part-count').textContent = String(visible.length);
   $('candidate-list').replaceChildren(...(visible.length ? visible.map(row => {
     const content = [node('strong', '', row.part.mpn), node('span', '', row.part.manufacturer ?? 'Manufacturer unspecified'),
@@ -260,15 +264,27 @@ $('sample').addEventListener('click', () => { if (ready) sample(); });
 $('export').addEventListener('click', () => {
   if (!item) return;
   const report = { version: 1, board: bom[boardIndex], candidate: item.part, verdict: item.verdict, checks: item.checks };
+  downloadReport(report, 'pinmargin-review.json');
+});
+$('export-list').addEventListener('click', () => {
+  const candidates = visibleCandidates().map(({ part, verdict, checks }) => ({ candidate: part, verdict, checks }));
+  if (!candidates.length) return;
+  downloadReport({
+    version: 1, board: bom[boardIndex],
+    filters: { search: $('search').value.trim(), verdict: $('filter').value },
+    candidates,
+  }, 'pinmargin-candidates.json');
+});
+function downloadReport(report, filename) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2) + '\n'], { type: 'application/json' }));
   const file = node('a', '');
   file.href = url;
-  file.download = 'pinmargin-review.json';
+  file.download = filename;
   document.body.append(file);
   file.click();
   file.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
-});
+}
 
 try {
   const response = await fetch('./examples/catalog.json');
