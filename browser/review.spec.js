@@ -123,3 +123,24 @@ test('the local server exposes fixed files and rejects unrelated hosts and write
   expect((await request.post('/')).status()).toBe(405);
   expect((await request.get('/', { headers: { Host: 'example.invalid:8088' } })).status()).toBe(421);
 });
+
+test('exports visible candidates with their evidence in display order', async ({ page }) => {
+  await page.goto('/');
+  const button = page.getByRole('button', { name: 'Export candidates' });
+  await expect(button).toBeEnabled();
+  await page.locator('#filter').selectOption('incompatible');
+  await page.locator('#search').fill('BSS');
+  const names = await page.locator('#candidate-list strong').allTextContents();
+  expect(names).toContain('BSS84AK');
+  const download = page.waitForEvent('download');
+  await button.click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('pinmargin-candidates.json');
+  const report = JSON.parse(await readFile(await file.path(), 'utf8'));
+  expect(report.filters).toEqual({ search: 'BSS', verdict: 'incompatible' });
+  expect(report.candidates.map(row => row.candidate.mpn)).toEqual(names);
+  expect(report.candidates.every(row => row.verdict === 'incompatible' &&
+    row.checks.some(check => check.status === 'fail'))).toBe(true);
+  await page.locator('#search').fill('no such candidate');
+  await expect(button).toBeDisabled();
+});

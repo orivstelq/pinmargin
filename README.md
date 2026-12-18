@@ -30,6 +30,10 @@ The tool is scoped to fixed chip resistors and small-signal MOSFETs. Results cov
 
 [Formats](docs/formats.md) · [Catalog provenance](docs/catalog.md) · [Design](docs/design.md) · [Security](SECURITY.md)
 
+## Export a comparison
+
+Use **Export candidates** to save the visible candidates for the selected BOM line in display order. The JSON includes the board requirements, filters, candidate records, verdicts and individual checks. An empty list disables export. **Export review** still saves only the selected candidate.
+
 ## Verify
 
 ```sh
